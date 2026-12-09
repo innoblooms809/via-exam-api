@@ -4,7 +4,7 @@
 // replaced — the files it pointed to would otherwise stay behind forever:
 //   • question paper diagrams / school logos → uploads/question-papers/…
 //   • model answer PDFs and answer diagrams  → uploads/private/model-answers/…
-//     (older ones are on Cloudinary and are left there)
+//     (a file an older version saved anywhere else is never touched from here)
 //
 // Rules (keep these — deleting files cannot be undone):
 //   1. Run only AFTER the database change is committed.

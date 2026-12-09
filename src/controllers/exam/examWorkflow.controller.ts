@@ -68,6 +68,8 @@ export default {
   listScanners: handle("Scanners fetched.", (req) => ExamWorkflowService.listScanners(user(req), req.params.examId)),
   assignScanner: handle("Scanner assigned.", (req) => ExamWorkflowService.assignScanner(user(req), req.params.examId, req.body), httpStatus.OK, exam("SCANNER_ASSIGNED")),
   unassignScanner: handle("Scanner unassigned.", (req) => ExamWorkflowService.unassignScanner(user(req), req.params.examId, req.query), httpStatus.OK, exam("SCANNER_UNASSIGNED")),
+  // POST …/scanner/remove { sectionIds }: off the chosen sections of a whole-class exam at once.
+  removeScannerSections: handle("Scanner unassigned.", (req) => ExamWorkflowService.unassignScanner(user(req), req.params.examId, { sectionIds: req.body?.sectionIds ?? [] }), httpStatus.OK, exam("SCANNER_UNASSIGNED")),
 
   // Scanner
   myScanExams: handle("Assigned exams fetched.", (req) => ExamWorkflowService.myScanExams(user(req), req.query)),

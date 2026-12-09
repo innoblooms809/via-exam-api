@@ -31,7 +31,6 @@ import { normalizeKeyText, normalizeRollNo, ROLL_DIGITS } from "../../utils/text
 import {
   destroyAnswerSheet,
   localSheetPath,
-  remoteSheetUrl,
   removeTempFile,
   uploadAnswerSheet,
 } from "../../utils/answerSheetStorage";
@@ -699,16 +698,11 @@ export const deleteSheet = async (sheetId: string, requestedBy: any): Promise<an
 // ─── READ ─────────────────────────────────────────────────────────────────────
 
 /**
- * Where a sheet's file is, after the access checks: a file on this server, or —
- * for older sheets — a Cloudinary link (fetched by the controller) or the bytes
- * still held in the database. The controller streams each one; no link is
- * handed to the browser.
- */
-/**
- * Where a sheet's file is, after the access checks. The row is read without its heavy columns
- * (the legacy file blob, the quality report): a sheet stored on disk or in Cloudinary never
- * needs them, and the blob is read on its own only for a legacy sheet, and only when the caller
- * wants the bytes (`buffer: false` just locates the file).
+ * Where a sheet's file is, after the access checks: a file on this server, or (for legacy sheets)
+ * the bytes still held in the database. The controller streams each one; no link is handed to the
+ * browser. The row is read without its heavy columns (the legacy file blob, the quality report):
+ * a sheet stored on disk never needs them, and the blob is read on its own only for a legacy
+ * sheet, and only when the caller wants the bytes (`buffer: false` just locates the file).
  */
 export const getSheetFile = async (sheetId: string, requestedBy: any, opts: { buffer?: boolean } = {}): Promise<any> => {
   try {
@@ -742,18 +736,6 @@ export const getSheetFile = async (sheetId: string, requestedBy: any, opts: { bu
         statusCode: httpStatus.OK,
         message: "File located.",
         data: { filePath, mimeType: sheet.fileMimeType, fileName },
-      };
-    }
-
-    // Stored in Cloudinary before the move to local storage: the controller fetches it and
-    // streams it on, so its permanent public link never reaches the browser.
-    const remoteUrl = remoteSheetUrl(sheet);
-    if (remoteUrl) {
-      return {
-        error: false,
-        statusCode: httpStatus.OK,
-        message: "File located.",
-        data: { remoteUrl, mimeType: sheet.fileMimeType, fileName },
       };
     }
 

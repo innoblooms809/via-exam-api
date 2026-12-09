@@ -22,7 +22,7 @@ import QuestionPaper from "../../models/question-paper/QuestionPaper.model";
 import StudentService from "../student/student.service";
 import ApiError from "../../utils/ApiError";
 import { refreshExamStatus } from "../exam/exam.service";
-import { activeEvaluators, assertReadyForReview, pickSections, reviewState } from "../exam/examWorkflow.service";
+import { activeEvaluators, assertReadyForReview, pickSections, reviewState, sectionsToRemove } from "../exam/examWorkflow.service";
 import { buildRoster, classSections, rosterBatch, countsOf, loadExam, sectionKey, sectionsOfExam, studentsForExam } from "../exam/examRoster.service";
 import SessionSection from "../../models/SessionSection.model";
 import StudentResult from "../../models/StudentResult.model";
@@ -442,6 +442,9 @@ const assign = async (admin: any, body: any) => {
   const given: string[] = [];
   const movedFrom = new Map<string, string[]>();
   const rows = await sequelize.transaction(async (transaction) => {
+    // Lock the exam row: two admins giving the same section at once take turns instead of both
+    // adding an active evaluator (the unique index would refuse the second with a server error).
+    await Exam.findOne({ where: { examId }, transaction, lock: transaction.LOCK.UPDATE });
     const out: EvaluationAssignment[] = [];
     for (const section of wanted) {
       const previous = await EvaluationAssignment.findOne({ where: { examId, sectionId: section.sectionId, isActive: true }, transaction, lock: true });
@@ -484,18 +487,24 @@ const assign = async (admin: any, body: any) => {
   };
 };
 
-/** Takes the evaluator off one section (`?sectionId=`, "" = students without a section) or, without it, off every section. */
+/**
+ * Takes the evaluator off one section (`?sectionId=`, "" = students without a section), off several
+ * (`sectionIds`, POST …/remove: one change, one notice per teacher) or off every section.
+ */
 const unassign = async (admin: any, examId: string, query: any = {}) => {
   const instituteId = admin.instituteId;
-  const only = query && Object.prototype.hasOwnProperty.call(query, "sectionId") ? sectionKey(query.sectionId) : null;
+  const only = sectionsToRemove(query);
   const active = (await EvaluationAssignment.findAll({ where: { instituteId, examId, isActive: true } })).filter(
-    (a) => only === null || sectionKey(a.sectionId) === only
+    (a) => only === null || only.has(sectionKey(a.sectionId))
   );
   if (!active.length) throw new ApiError(httpStatus.NOT_FOUND, only === null ? "No evaluator is assigned to this exam." : "No evaluator is assigned to that section.");
   await assertNotPublished(examId);
-  for (const a of active) await a.update({ isActive: false, unassignedAt: new Date() });
-  // Their open requests to reopen the marks go with the sections.
-  await settleReopenRequests(active.map((a) => a.assignmentId), admin.userId, "You are no longer the evaluator of this section.");
+  // All of the chosen sections or none of them.
+  await sequelize.transaction(async (transaction) => {
+    for (const a of active) await a.update({ isActive: false, unassignedAt: new Date() }, { transaction });
+    // Their open requests to reopen the marks go with the sections.
+    await settleReopenRequests(active.map((a) => a.assignmentId), admin.userId, "You are no longer the evaluator of this section.", transaction);
+  });
 
   const exam: any = await Exam.findOne({ where: { examId }, include: EXAM_INCLUDES });
   if (exam) {

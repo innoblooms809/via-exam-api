@@ -69,7 +69,7 @@ const getSheetFile = async (req: any, res: Response): Promise<any> => {
       return res.status(result.statusCode).send(result);
     }
 
-    const { buffer, mimeType, fileName, remoteUrl, filePath } = result.data;
+    const { buffer, mimeType, fileName, filePath } = result.data;
 
     // Every sheet is streamed from here, after the access checks above; none has a link to
     // hand out. A caller asking for one (?mode=url) is told so and downloads the bytes.
@@ -100,29 +100,6 @@ const getSheetFile = async (req: any, res: Response): Promise<any> => {
             : "Something went wrong. Please try again.",
         });
       });
-    }
-
-    if (remoteUrl) {
-      // Stored in Cloudinary before the move to local storage: fetched here and streamed
-      // on, so its permanent public link never reaches the browser.
-      const upstream = await fetch(remoteUrl);
-      if (!upstream.ok || !upstream.body) {
-        return res.status(httpStatus.BAD_GATEWAY).json({
-          error: true,
-          statusCode: httpStatus.BAD_GATEWAY,
-          message: "The stored file could not be retrieved. Please try again.",
-        });
-      }
-
-      res.setHeader("Content-Type", upstream.headers.get("content-type") || mimeType);
-      // A stored name may be Arabic: plain headers carry latin1 only (Node throws on more).
-      res.setHeader("Content-Disposition", contentDisposition("inline", fileName));
-      const length = upstream.headers.get("content-length");
-      if (length) res.setHeader("Content-Length", length);
-
-      // Streamed rather than buffered so a 20 MB scan never sits on the heap.
-      const { Readable } = await import("stream");
-      return Readable.fromWeb(upstream.body as any).pipe(res);
     }
 
     // Legacy sheet still held as a database blob.

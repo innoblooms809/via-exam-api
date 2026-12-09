@@ -178,6 +178,16 @@ const checkExamPlacement = async (
     if (secId && classWide) {
       return { error: bad(httpStatus.CONFLICT, `A ${input.examType} exam for ${subject.subjectName} already covers the whole of Class ${cls.className}.`) };
     }
+    // One exam per section too: a second one would have its students sit the same paper twice.
+    if (secId && siblings.some((e) => e.sectionId === secId)) {
+      const taken = await Section.findOne({ where: { sectionId: secId }, attributes: ["sectionName"] });
+      return {
+        error: bad(
+          httpStatus.CONFLICT,
+          `A ${input.examType} exam for ${subject.subjectName} already exists in Class ${cls.className}${taken?.sectionName ? `-${taken.sectionName}` : ""}.`
+        ),
+      };
+    }
   }
   return { sectionIds, className: cls.className };
 };

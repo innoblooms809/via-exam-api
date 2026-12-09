@@ -21,11 +21,11 @@ interface AnswerSheetAttributes {
   fileName: string;
   /** Legacy: sheets uploaded before file storage still carry their bytes here. */
   fileBuffer: Buffer | null;
-  /** Web path of the stored scan under uploads/private/ (a Cloudinary URL for older sheets). Null only for legacy rows. */
+  /** Web path of the stored scan under uploads/private/. Null only for legacy rows. */
   fileUrl: string | null;
-  /** Key of the stored file ("answer-sheets/…" under uploads/private/, or an older sheet's Cloudinary public id). */
+  /** Key of the stored file ("answer-sheets/…" under uploads/private/). */
   filePublicId: string | null;
-  /** "local" for a file on this server; "raw" / "image" for an older sheet in Cloudinary. */
+  /** "local" for a file on this server. Old rows may still say "raw" / "image": their file is not here. */
   fileResourceType: string | null;
   fileMimeType: string;
   fileSize: number;

@@ -22,6 +22,8 @@ import path from "path";
 import QuestionPaperAnswer from "../../models/question-paper/StandardAnswer.model";
 import { pythonServices, serviceHeaders, type TraceIds } from "../../config/pythonServices";
 import logger from "../../config/logger";
+import { localPathOf } from "../../utils/localFileStorage";
+import { PermanentJobError } from "../../queue/types";
 
 const positiveInt = (value: string | undefined, fallback: number) => {
   const n = Number.parseInt(String(value ?? ""), 10);
@@ -69,20 +71,22 @@ export async function ocrDocument(file: Buffer, fileName: string, contentType?: 
   });
 }
 
-/** Downloads an answer-key file (absolute URL, or a local /uploads path). */
-async function loadFile(url: string): Promise<{ buffer: Buffer; fileName: string }> {
-  const ext = (url.split("?")[0].match(/\.(pdf|png|jpe?g|webp)$/i)?.[0] ?? ".pdf").toLowerCase();
-  const fileName = `answer_key${ext}`;
-
-  if (/^https?:\/\//i.test(url)) {
-    const res = await axios.get(url, { responseType: "arraybuffer", timeout: 120000 });
-    return { buffer: Buffer.from(res.data), fileName };
-  }
-
-  // Files stored by this server (e.g. "/uploads/…") are read straight from disk.
-  const localPath = path.join(process.cwd(), url.replace(/^\/+/, "").replace(/^v1\//, ""));
-  return { buffer: await fs.promises.readFile(localPath), fileName };
+/**
+ * An answer-key file stored by this server (uploads/private/model-answers/…), read from disk.
+ * Null for a file kept anywhere else — an upload an older version sent to an outside storage
+ * service: nothing is downloaded from another site.
+ */
+async function loadFile(url: string): Promise<{ buffer: Buffer; fileName: string } | null> {
+  const local = localPathOf(url);
+  if (!local) return null;
+  const ext = (path.extname(local).match(/^\.(pdf|png|jpe?g|webp)$/i)?.[0] ?? ".pdf").toLowerCase();
+  return { buffer: await fs.promises.readFile(local), fileName: `answer_key${ext}` };
 }
+
+/** Why an uploaded model answer can't be read, for the teacher (the sheet fails with it). */
+const NOT_ON_THIS_SERVER =
+  "The uploaded model answer file is not stored on this server (it was uploaded before files were kept here). " +
+  "Please upload the model answer again, then evaluate the sheet.";
 
 const parseAnswers = (value: unknown): Record<string, any> | null => {
   let data = value;
@@ -110,6 +114,10 @@ export async function getAnswerKeyFile(answerId: string, maxBytes = 15 * 1024 * 
   if (!row || !sourceUrl) return null;
   try {
     const file = await loadFile(sourceUrl);
+    if (!file) {
+      logger.warn(`[AnswerKey] The uploaded model answer file of ${answerId} is not stored on this server; its pages are not sent with the evaluation.`);
+      return null;
+    }
     return file.buffer.length <= maxBytes ? file : null;
   } catch (err: any) {
     logger.warn(`[AnswerKey] Could not read the uploaded model answer file of ${answerId}: ${err?.message || err}`);
@@ -139,7 +147,11 @@ export async function getAnswerKeyText(answerId: string): Promise<string | null>
 
   const job = (async () => {
     logger.info(`[AnswerKey OCR] Reading uploaded model answer ${answerId} once: ${sourceUrl}`);
-    const { buffer, fileName } = await loadFile(sourceUrl);
+    const file = await loadFile(sourceUrl);
+    // Not retried: the file will not appear by waiting. Its text was never saved, so marking would
+    // run without a model answer for every part.
+    if (!file) throw new PermanentJobError(NOT_ON_THIS_SERVER);
+    const { buffer, fileName } = file;
     const text = (await ocrDocument(buffer, fileName)).trim();
     if (!text) throw new Error("The OCR server returned no text for the uploaded model answer sheet.");
 

@@ -709,14 +709,23 @@ const assignScanner = async (admin: any, examId: string, body: any) => {
   };
 };
 
-/** Takes the scanner off one section (`?sectionId=`, "" = students without a section) or, without it, off every section. */
+/** The sections a removal names: `sectionIds` (several), `sectionId` (one; "" = students without a section) or null for every section. */
+export const sectionsToRemove = (query: any): Set<string> | null => {
+  if (Array.isArray(query?.sectionIds)) return new Set(query.sectionIds.map((s: unknown) => sectionKey(s as string | null)));
+  return query && Object.prototype.hasOwnProperty.call(query, "sectionId") ? new Set([sectionKey(query.sectionId)]) : null;
+};
+
+/**
+ * Takes the scanner off one section (`?sectionId=`, "" = students without a section), off several
+ * (`sectionIds`, POST …/scanner/remove: one change, one notice per scanner) or off every section.
+ */
 const unassignScanner = async (admin: any, examId: string, query: any = {}) => {
   const instituteId = admin.instituteId;
   const exam = await requireExam(instituteId, examId);
-  const only = query && Object.prototype.hasOwnProperty.call(query, "sectionId") ? sectionKey(query.sectionId) : null;
+  const only = sectionsToRemove(query);
   const nameOf = new Map((await sectionsOfExam(exam)).map((s) => [sectionKey(s.sectionId), s.sectionName]));
   const removed = await sequelize.transaction(async (t) => {
-    const active = (await activeScanners(exam.examId, t, true)).filter((a) => only === null || sectionKey(a.sectionId) === only);
+    const active = (await activeScanners(exam.examId, t, true)).filter((a) => only === null || only.has(sectionKey(a.sectionId)));
     if (!active.length) throw new ApiError(httpStatus.NOT_FOUND, only === null ? "No scanner is assigned to this exam." : "No scanner is assigned to that section.");
     const byScanner = new Map<string, string[]>();
     for (const a of active) {

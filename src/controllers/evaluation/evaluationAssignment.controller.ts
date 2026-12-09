@@ -50,6 +50,15 @@ const unassign = async (req: any, res: Response): Promise<any> => {
   }
 };
 
+// POST /v1/evaluation-assignments/exams/:examId/remove   { sectionIds }: off the chosen sections at once
+const removeSections = async (req: any, res: Response): Promise<any> => {
+  try {
+    return send(res, "Evaluator removed.", await EvaluationAssignmentService.unassign(req.viaExamUser, req.params.examId, { sectionIds: req.body?.sectionIds ?? [] }));
+  } catch (err) {
+    return fail(res, err);
+  }
+};
+
 // GET /v1/evaluation-assignments/roster?className=&section=&session=&examType=&classId=&subjectId=|subjectName=&examId=
 const getRoster = async (req: any, res: Response): Promise<any> => {
   try {
@@ -82,4 +91,4 @@ const markReviewed = async (req: any, res: Response): Promise<any> => {
   }
 };
 
-export default { listExams, listEligibleTeachers, assign, unassign, getRoster, myExams, markReviewed };
+export default { listExams, listEligibleTeachers, assign, unassign, removeSections, getRoster, myExams, markReviewed };

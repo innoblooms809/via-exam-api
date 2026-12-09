@@ -36,8 +36,11 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
     ...(config.env === 'development' && { stack: err.stack })
   };
 
-  if (config.env === 'development') {
-    logger.error(err);
+  // Every failed request already has its line (config/morgan: 4xx a warning, 5xx an error, with the
+  // message). A failure of the server's own (5xx, or an error that wasn't raised on purpose) adds its
+  // stack here, whatever NODE_ENV is: that is what error-YYYY-MM-DD.log is for.
+  if (statusCode >= 500 || !err.isOperational) {
+    logger.error(`${req.method} ${req.originalUrl} ${statusCode}: ${err.stack || err.message}`);
   }
 
   res.status(statusCode).send(response);

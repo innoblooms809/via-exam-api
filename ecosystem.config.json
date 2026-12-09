@@ -2,7 +2,7 @@
   "apps": [
     {
       "name": "app",
-      "script": "build/src/index.js",
+      "script": "out/src/index.js",
       "instances": 1,
       "autorestart": true,
       "watch": false,
@@ -15,7 +15,7 @@
     },
     {
       "name": "worker",
-      "script": "build/src/worker.js",
+      "script": "out/src/worker.js",
       "instances": 1,
       "autorestart": true,
       "watch": false,

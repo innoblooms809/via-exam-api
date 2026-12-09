@@ -6,9 +6,9 @@
  * replaced logo is kept: question papers keep the logo address they were made with. A local
  * asset's id is its web path ("/uploads/institutes/logos/…").
  *
- * Logos stored in Cloudinary before this stay there (their ids don't start with "/uploads/") and
- * keep loading from their public links; this module no longer talks to Cloudinary, so such a
- * logo is left there when its institute is deleted.
+ * Only files under uploads/ are handled here. A logo saved elsewhere by an older version (its id
+ * does not start with "/uploads/") is never fetched or deleted from here; uploading the logo again
+ * stores it on this server.
  */
 
 import path from "path";
@@ -62,7 +62,7 @@ export const destroyInstituteAsset = async (
     return removeStoredFile(localPathOf(publicId), LOCAL_ROOT, context);
   }
 
-  // Stored in Cloudinary before the move to local storage: this API no longer deletes there.
-  logger.info(`[InstituteAssets] ${publicId} is an older Cloudinary file; left there (${context}).`);
+  // Not a file on this server (saved elsewhere by an older version): nothing to remove here.
+  logger.info(`[InstituteAssets] ${publicId} is not stored on this server; nothing removed (${context}).`);
   return false;
 };

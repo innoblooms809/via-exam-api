@@ -4,6 +4,7 @@ import ReopenController from "../../../controllers/evaluation/evaluationReopen.c
 import { authenticate, authorize } from "../../../middlewares/auth";
 import validate from "../../../middlewares/validate";
 import ReopenValidation from "../../../validations/evaluationReopen.validation";
+import AssignmentValidation from "../../../validations/evaluationAssignment.validation";
 import { ACADEMIC, ADMINS, TEACHERS } from "../../../config/roles";
 
 const router = Router();
@@ -13,6 +14,7 @@ router.get("/exams", authenticate, authorize(["ADMIN", "SUPERADMIN"]), Controlle
 router.get("/exams/:examId/teachers", authenticate, authorize(["ADMIN", "SUPERADMIN"]), Controller.listEligibleTeachers);
 router.post("/", authenticate, authorize(["ADMIN", "SUPERADMIN"]), Controller.assign);
 router.delete("/exams/:examId", authenticate, authorize(["ADMIN", "SUPERADMIN"]), Controller.unassign);
+router.post("/exams/:examId/remove", authenticate, authorize(["ADMIN", "SUPERADMIN"]), validate(AssignmentValidation.removeSections), Controller.removeSections);
 
 // ── Evaluation pages: students + uploaded sheets (masked for assigned evaluators) ──
 router.get("/roster", authenticate, authorize(ACADEMIC), Controller.getRoster);

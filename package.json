@@ -15,7 +15,7 @@
     "prettier:fix": "prettier --write **/*.ts",
     "docker:prod": "docker-compose -f docker-compose.yml -f docker-compose.prod.yml up --detach",
     "prepare": "husky install",
-    "build": "rimraf build && tsc -p tsconfig.json",
+    "build": "rimraf out && tsc -p tsconfig.json",
     "seed": "cross-env NODE_ENV=development ts-node src/seed/sampleData.ts",
     "db:migrate": "sequelize-cli db:migrate",
     "db:migrate:status": "sequelize-cli db:migrate:status",
@@ -23,7 +23,7 @@
     "data:roll-numbers": "cross-env NODE_ENV=development ts-node src/scripts/normalizeRollNumbers.ts",
     "i18n": "node scripts/i18n.mjs",
     "worker": "ts-node src/worker.ts",
-    "start:worker": "node build/src/worker.js"
+    "start:worker": "node out/src/worker.js"
   },
   "keywords": [
     "node",

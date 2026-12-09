@@ -46,10 +46,12 @@ app.post('/v1/subscription/webhook', express.raw({ type: 'application/json', lim
 // 100MB was needed while answer sheets were base64'd through JSON. They are
 // multipart now and handled by their own middleware, so this only has to cover
 // real JSON payloads — question paper content is the largest of them.
-app.use(express.json({ limit: "25mb" }));
+// REQUEST_BODY_LIMIT_MB (default 25).
+const bodyLimit = `${config.requestBodyLimitMb}mb`;
+app.use(express.json({ limit: bodyLimit }));
 
 // parse urlencoded request body
-app.use(express.urlencoded({ limit: "25mb", extended: true }));
+app.use(express.urlencoded({ limit: bodyLimit, extended: true }));
 app.use(cookieParser());
 
 // sanitize request data — except the partner evaluation API: it is JSON in and out, never
@@ -116,7 +118,7 @@ app.use(translateMessages);
 //   resave: false,
 //   saveUninitialized: false,
 // })); // Commented out: session only used for CAPTCHA which is disabled
-app.use(bodyParser.json({ limit: "25mb" }));
+app.use(bodyParser.json({ limit: bodyLimit }));
 // Failed sign-in and password attempts are rate limited on their routes (middlewares/rateLimiter).
 
 const allowCrossOriginUploads = (

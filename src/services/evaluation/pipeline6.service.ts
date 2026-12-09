@@ -417,6 +417,10 @@ async function runOcrStage(job: JobContext<EvaluationRun>) {
   if (!sheet) throw new PermanentJobError("The answer sheet was deleted.");
   // Sheets stored as files keep fileBuffer null in the database; read the real bytes.
   sheet.fileBuffer = await resolveSheetBuffer(sheet);
+  // No file on this server (e.g. an old row stored elsewhere): stop here rather than mark a blank sheet.
+  if (!sheet.fileBuffer?.length && !sheet.ocrText && !sheet.answerText) {
+    throw new PermanentJobError("This answer sheet's file is not stored on this server. Please upload the sheet again.");
+  }
 
   let studentText = "";
   try {
@@ -533,6 +537,9 @@ function mapQuestions(evalResult: any) {
     ...(q.diagram ? { diagram: q.diagram } : {}),
     ...(Array.isArray(q.answerPages) && q.answerPages.length ? { answerPages: q.answerPages } : {}),
     ...(q.keySource ? { keySource: q.keySource } : {}),
+    // How the student's answer was found: under their own label, by what the question paper asks
+    // (a corrected label, a number the OCR lost), by the AI search (checked on the sheet), …
+    ...(q.answerSource ? { answerSource: q.answerSource } : {}),
     ...(q.markingSource ? { markingSource: q.markingSource } : {}),
     ...(q.markingScheme ? { markingScheme: q.markingScheme } : {}),
     ...(typeof q.gradingConfidence === "number" ? { gradingConfidence: q.gradingConfidence } : {}),

@@ -35,6 +35,9 @@ const assignScanner = {
   body: Joi.object({ scannerId: id.required(), sectionIds: Joi.array().items(sectionId).max(100).unique(), note: text(500) }),
 };
 
+// The chosen sections to take someone off (at least one).
+const removeSections = { ...examParam, body: Joi.object({ sectionIds: Joi.array().items(sectionId).min(1).max(100).unique().required() }) };
+
 // One section of the exam (or, left out, every section the requester has).
 const sectionQuery = { ...examParam, query: Joi.object({ sectionId, _t: cacheBuster }) };
 const sectionBody = { ...examParam, body: Joi.object({ sectionId }) };
@@ -161,6 +164,7 @@ export default {  sheetParam,
   examParam,
   listPipeline,
   assignScanner,
+  removeSections,
   sectionQuery,
   sectionBody,
   myScanExams,

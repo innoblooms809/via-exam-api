@@ -22,6 +22,7 @@ router.get("/exams/:examId/timeline", authorize(MEMBERS.filter((r) => r !== "SCA
 router.get("/exams/:examId/scanners", admin, validate(Validation.examParam), Controller.listScanners);
 router.post("/exams/:examId/scanner", admin, validate(Validation.assignScanner), Controller.assignScanner);
 router.delete("/exams/:examId/scanner", admin, validate(Validation.sectionQuery), Controller.unassignScanner);
+router.post("/exams/:examId/scanner/remove", admin, validate(Validation.removeSections), Controller.removeScannerSections);
 
 // ── Scanner: assigned exams, roster, absentees, completion ───────────────────
 router.get("/scanner/exams", authorize(UPLOADERS), validate(Validation.myScanExams), Controller.myScanExams);

@@ -23,4 +23,4 @@ USER node
 EXPOSE 5020
 
 # Start production application
-CMD ["node", "build/src/index.js"]
+CMD ["node", "out/src/index.js"]

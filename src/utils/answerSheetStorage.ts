@@ -7,9 +7,9 @@
  * file's key under uploads/private/ ("answer-sheets/<institute>/<sheet>.pdf") and `fileUrl` its
  * web path, for the record.
  *
- * Older sheets stay where they were stored: as a database blob, or in Cloudinary ("raw"/"image"
- * rows), read through the public link kept in `fileUrl`. This module no longer talks to
- * Cloudinary: an older sheet's file is left there when its row is deleted.
+ * Legacy sheets uploaded before file storage keep their bytes in the row (`fileBuffer`). Any other
+ * row whose file is not on this server (e.g. old "raw"/"image" rows) has no file here: it must be
+ * uploaded again.
  */
 
 import fs from "fs";
@@ -81,7 +81,7 @@ export const uploadAnswerSheet = async (params: {
 };
 
 /**
- * The file of a sheet stored on this server, or null (a sheet in Cloudinary or the database).
+ * The file of a sheet stored on this server, or null (a legacy database blob, or no file here).
  * A row read without its resource type names a local sheet only when its file is here.
  */
 export const localSheetPath = (sheet: SheetLocation): string | null => {
@@ -114,14 +114,10 @@ export const destroyAnswerSheet = async (
     return removeStoredFile(localSheetPath({ filePublicId: publicId, fileResourceType: resourceType }), ANSWER_SHEETS_ROOT, context);
   }
 
-  // Stored in Cloudinary before the move to local storage: this API no longer deletes there.
-  logger.info(`[AnswerSheets] ${publicId} is an older Cloudinary file; left there (${context}).`);
+  // Not a file on this server: nothing to remove here.
+  logger.info(`[AnswerSheets] ${publicId} is not stored on this server; nothing removed (${context}).`);
   return false;
 };
-
-/** The public link of a sheet stored in Cloudinary before the move to local storage, or null. */
-export const remoteSheetUrl = (sheet: SheetLocation & { fileUrl?: string | null }): string | null =>
-  !localSheetPath(sheet) && sheet.fileUrl && /^https:\/\//i.test(sheet.fileUrl) ? sheet.fileUrl : null;
 
 /** Deletes a multer temp file. Never throws. */
 export const removeTempFile = async (filePath?: string): Promise<void> => {
@@ -139,7 +135,7 @@ export const removeTempFile = async (filePath?: string): Promise<void> => {
  * Returns a scanned sheet's bytes as a Buffer, wherever they live.
  *
  * Every OCR / AI-evaluation pipeline in this codebase reads `sheet.fileBuffer` directly. Sheets
- * stored as files (on disk, or in Cloudinary before that) keep that column null, so each
+ * stored as files on disk keep that column null, so each
  * pipeline resolves the real bytes through this function before touching `sheet.fileBuffer` —
  * see the call sites in aiEvaluation.service.ts, aiEvaluationNew.service.ts, ocrnew5.service.ts
  * and pipeline6.service.ts, each of which assigns the result back onto the in-memory sheet
@@ -157,14 +153,6 @@ export const resolveSheetBuffer = async (sheet: {
   const local = localSheetPath(sheet);
   if (local) return fs.promises.readFile(local);
 
-  // Stored in Cloudinary before the move to local storage.
-  const url = remoteSheetUrl(sheet);
-  if (!url) return null;
-
-  const response = await fetch(url);
-  if (!response.ok || !response.body) {
-    throw new Error(`Could not fetch the stored answer sheet (HTTP ${response.status}).`);
-  }
-  const arrayBuffer = await response.arrayBuffer();
-  return Buffer.from(arrayBuffer);
+  // No file on this server (e.g. an old row whose file was stored elsewhere).
+  return null;
 };

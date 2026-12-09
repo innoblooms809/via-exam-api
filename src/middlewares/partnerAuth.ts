@@ -13,6 +13,7 @@ import crypto from "crypto";
 import { NextFunction, Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 import httpStatus from "http-status";
+import config from "../config/config";
 import type { PartnerApiKey, PartnerScope } from "../models/PartnerApi.model";
 import { authenticateKey } from "../services/partner/partnerKeys.service";
 
@@ -52,12 +53,12 @@ export const requirePartnerKey = (...scopes: PartnerScope[]) => async (req: Part
 };
 
 /**
- * Requests per minute per key (the key's own limit). Counted per API process; behind N API
- * instances a key gets at most N × its limit.
+ * Requests per minute per key (the key's own limit; RATE_LIMIT_PARTNER_PER_MINUTE, default 60, for
+ * a key without one). Counted per API process; behind N API instances a key gets at most N × its limit.
  */
 export const partnerRateLimit = rateLimit({
   windowMs: 60_000,
-  max: (req: any) => req.partnerKey?.rateLimitPerMinute ?? 60,
+  max: (req: any) => req.partnerKey?.rateLimitPerMinute ?? config.rateLimit.partnerPerMinute,
   keyGenerator: (req: any) => req.partnerKey?.keyId ?? req.ip,
   standardHeaders: true,
   legacyHeaders: false,

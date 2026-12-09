@@ -4,6 +4,7 @@ import UserModal from "../models/User.model";
 import Role from "../models/Role.model";
 import Institute from "../models/Institute.model";
 import UserPresenceSession from "../models/UserPresenceSession.model";
+import config from "../config/config";
 import logger from "../config/logger";
 import { accountProblem, checkAccessToken, cookieNamesFor, cookieNamesToTry, cookieValues, sessionIsActive } from "../services/auth/session.service";
 
@@ -112,9 +113,12 @@ const authenticate = async (
         reqPath.includes("/refresh");
 
       const actionDesc = `${req.method} ${req.baseUrl || ""}${req.path || ""}`;
-      logger.info(
-        `[WINSTON_ACTIVITY] User: ${user.userId} (${userRole}) | Action: ${actionDesc} | IP: ${req.ip || req.headers["x-forwarded-for"] || "Internal"}`
-      );
+      // LOG_USER_ACTIVITY=false leaves these lines out (the request itself is still logged, see LOG_HTTP).
+      if (config.logs.userActivity) {
+        logger.info(
+          `[WINSTON_ACTIVITY] User: ${user.userId} (${userRole}) | Action: ${actionDesc} | IP: ${req.ip || req.headers["x-forwarded-for"] || "Internal"}`
+        );
+      }
 
       if (!isUtility) {
         let humanActivity = "Active in Portal";
