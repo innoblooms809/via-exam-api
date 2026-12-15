@@ -34,6 +34,10 @@ const createStudent = async (req: any, res: Response): Promise<any> => {
       }
     }
 
+    if (!result.error && result.data && typeof result.data === "object") {
+      const { plainPassword: _plainPassword, ...safeData } = result.data;
+      return res.status(result.statusCode).send({ ...result, data: safeData });
+    }
     return res.status(result.statusCode).send(result);
   } catch (error) {
     return res.status(500).json({ error: true, statusCode: 500, message: "Internal Server Error" });
