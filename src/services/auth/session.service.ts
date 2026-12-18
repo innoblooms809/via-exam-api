@@ -116,17 +116,51 @@ export const cookieNamesToTry = (kind: TokenKind, role?: string | null): string[
   return [...(own ? [own] : FALLBACK_ORDER.map((r) => COOKIES[r])).map((c) => c[kind]), OTHER_ROLE[kind]];
 };
 
-// HTTPS-only in production. COOKIE_SECURE=false is for a production server reached over plain HTTP.
-const SECURE = (() => {
+// HTTPS-only when explicitly configured (COOKIE_SECURE) or when the request arrived over HTTPS.
+// Checking the request avoids dropping cookies on plain-HTTP production hosts even if COOKIE_SECURE is unset.
+const EXPLICIT_SECURE = (() => {
   const raw = String(process.env.COOKIE_SECURE ?? "").trim().toLowerCase();
-  return raw ? !/^(0|false|no|off)$/.test(raw) : config.env === "production";
+  return raw ? !/^(0|false|no|off)$/.test(raw) : null;
 })();
+
+const isHttpsRequest = (req?: Request): boolean => {
+  if (!req) return config.env === "production";
+  if (req.secure) return true;
+  const proto = String(req.headers["x-forwarded-proto"] ?? "").split(",")[0].trim().toLowerCase();
+  if (proto === "https") return true;
+  const source = String(req.headers.origin || req.headers.referer || "").trim().toLowerCase();
+  return source.startsWith("https://");
+};
+
+const isCrossSiteRequest = (req?: Request): boolean => {
+  if (!req) return false;
+  const origin = String(req.headers.origin ?? "").trim();
+  if (!origin || origin === "null") return false;
+  try {
+    const originHost = new URL(origin).hostname.toLowerCase();
+    const hostHeader = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim().toLowerCase();
+    const apiHost = hostHeader.replace(/:\d+$/, "");
+    return Boolean(apiHost && originHost !== apiHost);
+  } catch {
+    return false;
+  }
+};
+
+const cookieSecure = (req?: Request): boolean => EXPLICIT_SECURE ?? isHttpsRequest(req);
 
 /** The refresh token's cookie goes only to the refresh endpoint (the path the browser sees). */
 export const REFRESH_COOKIE_PATH = String(process.env.AUTH_REFRESH_COOKIE_PATH || "/v1/user/refresh-token").trim();
 
-const accessCookie = (): CookieOptions => ({ httpOnly: true, secure: SECURE, sameSite: "lax", path: "/", maxAge: ACCESS_TTL_MS });
-const refreshCookie = (): CookieOptions => ({ httpOnly: true, secure: SECURE, sameSite: "strict", path: REFRESH_COOKIE_PATH, maxAge: REFRESH_TTL_MS });
+const accessCookie = (req?: Request): CookieOptions => {
+  const secure = cookieSecure(req);
+  const sameSite: CookieOptions["sameSite"] = secure && isCrossSiteRequest(req) ? "none" : "lax";
+  return { httpOnly: true, secure, sameSite, path: "/", maxAge: ACCESS_TTL_MS };
+};
+const refreshCookie = (req?: Request): CookieOptions => {
+  const secure = cookieSecure(req);
+  const sameSite: CookieOptions["sameSite"] = secure && isCrossSiteRequest(req) ? "none" : "strict";
+  return { httpOnly: true, secure, sameSite, path: REFRESH_COOKIE_PATH, maxAge: REFRESH_TTL_MS };
+};
 
 /** Every value of a cookie: a browser can hold two of one name under different paths (older versions used "/"). */
 export function cookieValues(req: Request, name: string): string[] {
@@ -152,21 +186,30 @@ export const hasAuthCookie = (req: Request) =>
     .split(";")
     .some((part) => ALL_NAMES.has(part.split("=")[0].trim()));
 
-export function setAuthCookies(res: Response, role: string | null | undefined, tokens: { access: string; refresh?: string }): void {
+export function setAuthCookies(
+  res: Response,
+  role: string | null | undefined,
+  tokens: { access: string; refresh?: string },
+  req?: Request
+): void {
   const names = cookieNamesFor(role);
-  res.cookie(names.access, tokens.access, accessCookie());
+  const accessOpts = accessCookie(req);
+  res.cookie(names.access, tokens.access, accessOpts);
   if (!tokens.refresh) return;
-  res.cookie(names.refresh, tokens.refresh, refreshCookie());
+  const refreshOpts = refreshCookie(req);
+  res.cookie(names.refresh, tokens.refresh, refreshOpts);
   // Earlier versions kept the refresh cookie on every path: that copy goes.
-  if (REFRESH_COOKIE_PATH !== "/") res.clearCookie(names.refresh, { httpOnly: true, secure: SECURE, sameSite: "lax", path: "/" });
+  if (REFRESH_COOKIE_PATH !== "/") res.clearCookie(names.refresh, { httpOnly: true, secure: accessOpts.secure, sameSite: accessOpts.sameSite, path: "/" });
 }
 
-export function clearAuthCookies(res: Response, role: string | null | undefined): void {
+export function clearAuthCookies(res: Response, role: string | null | undefined, req?: Request): void {
   const names = cookieNamesFor(role);
-  res.clearCookie(names.access, { httpOnly: true, secure: SECURE, sameSite: "lax", path: "/" });
-  res.clearCookie(names.refresh, { httpOnly: true, secure: SECURE, sameSite: "strict", path: REFRESH_COOKIE_PATH });
+  const accessOpts = accessCookie(req);
+  const refreshOpts = refreshCookie(req);
+  res.clearCookie(names.access, { httpOnly: true, secure: accessOpts.secure, sameSite: accessOpts.sameSite, path: "/" });
+  res.clearCookie(names.refresh, { httpOnly: true, secure: refreshOpts.secure, sameSite: refreshOpts.sameSite, path: REFRESH_COOKIE_PATH });
   // The refresh cookie of earlier versions, on every path.
-  if (REFRESH_COOKIE_PATH !== "/") res.clearCookie(names.refresh, { httpOnly: true, secure: SECURE, sameSite: "lax", path: "/" });
+  if (REFRESH_COOKIE_PATH !== "/") res.clearCookie(names.refresh, { httpOnly: true, secure: accessOpts.secure, sameSite: accessOpts.sameSite, path: "/" });
 }
 
 // ─── Accounts ─────────────────────────────────────────────────────────────────

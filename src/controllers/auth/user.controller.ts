@@ -56,7 +56,7 @@ const loginViaExamUser = async (
 
     // This browser's earlier session for the role ends: its cookies are replaced now.
     await endReplacedSession(req, role);
-    setAuthCookies(res, role, await startSession(user.userId, req));
+    setAuthCookies(res, role, await startSession(user.userId, req), req);
 
     return res.status(httpStatus.OK).send({
       error: false,
@@ -98,7 +98,7 @@ const refreshAccessToken = async (
     const result = await refreshSession(req, role);
 
     if (!result.ok) {
-      if (role) clearAuthCookies(res, role);
+      if (role) clearAuthCookies(res, role, req);
       const { statusCode, message } = result.problem ?? {
         statusCode: httpStatus.UNAUTHORIZED,
         message:
@@ -109,7 +109,7 @@ const refreshAccessToken = async (
       return res.status(statusCode).json({ error: true, statusCode, message });
     }
 
-    setAuthCookies(res, result.user.role?.role, result);
+    setAuthCookies(res, result.user.role?.role, result, req);
     return res.status(httpStatus.OK).json({
       error: false,
       statusCode: httpStatus.OK,
@@ -171,7 +171,7 @@ const createViaExamUser = async (req: any, res: Response): Promise<any> => {
  */
 const logoutViaExamUser = async (req: any, res: Response): Promise<any> => {
   try {
-    clearAuthCookies(res, req.viaExamUser?.role?.role);
+    clearAuthCookies(res, req.viaExamUser?.role?.role, req);
     if (req.authSessionId) await endSession(req.authSessionId, "logout");
     const result = await Service.viaExamUserLogout(req.viaExamUser.userId);
     return res.status(result.statusCode).send(result);
@@ -189,7 +189,7 @@ const logoutViaExamUser = async (req: any, res: Response): Promise<any> => {
 const logoutEverywhere = async (req: any, res: Response): Promise<any> => {
   try {
     const sessions = await endAllSessions(req.viaExamUser.userId, "logout-all");
-    clearAuthCookies(res, req.viaExamUser?.role?.role);
+    clearAuthCookies(res, req.viaExamUser?.role?.role, req);
     await Service.viaExamUserLogout(req.viaExamUser.userId);
     return res.status(httpStatus.OK).send({
       error: false,
