@@ -27,8 +27,8 @@ logs/
 # =========================
 # Uploads & Temporary Files
 # =========================
-uploads/
-public/uploads/
+# uploads/
+# public/uploads/
 *.tmp
 *.temp
 
